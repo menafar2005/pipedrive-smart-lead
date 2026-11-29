@@ -34,13 +34,13 @@ Use the same `PIPEDRIVE_JWT_SECRET` in Pipedrive Developer Hub for Custom UI ext
 Run `schema.sql` against your remote D1 database:
 
 ```powershell
-npx wrangler d1 execute pipedrive-smart-assignment-db --remote --file schema.sql
+npx wrangler d1 execute pipedrive-smart-lead-db --remote --file schema.sql
 ```
 
 For an existing database, apply the migrations instead:
 
 ```powershell
-npx wrangler d1 migrations apply pipedrive-smart-assignment-db --remote
+npx wrangler d1 migrations apply pipedrive-smart-lead-db --remote
 ```
 
 ## Deploy
