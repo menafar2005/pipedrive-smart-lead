@@ -21,13 +21,12 @@ A Cloudflare Worker + D1 demo/private Pipedrive app.
 ## Required Cloudflare secrets
 
 ```powershell
-npx wrangler secret put PIPEDRIVE_CLIENT_ID
 npx wrangler secret put PIPEDRIVE_CLIENT_SECRET
 npx wrangler secret put PIPEDRIVE_JWT_SECRET
 npx wrangler secret put GEMINIAPIKEY
 ```
 
-Use the same `PIPEDRIVE_JWT_SECRET` in Pipedrive Developer Hub for Custom UI extensions, JSON Modal and JSON Panel.
+Set the Pipedrive app's `PIPEDRIVE_CLIENT_ID` in `wrangler.jsonc`. Use the same `PIPEDRIVE_JWT_SECRET` in Pipedrive Developer Hub for Custom UI extensions, JSON Modal and JSON Panel.
 
 ## D1 tables
 

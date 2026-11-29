@@ -172,13 +172,18 @@ export async function requirePipedriveAuth(request, env) {
 
 async function getRequestDetails(request) {
   const url = new URL(request.url);
+  if (url.pathname === '/oauth/callback') {
+    for (const name of ['code', 'state']) {
+      if (url.searchParams.has(name)) url.searchParams.delete(name);
+    }
+  }
   const body = request.body ? await request.clone().text() : null;
 
   return {
     receivedAt: new Date().toISOString(),
-    request: `${request.method} ${request.url}`,
+    request: `${request.method} ${url.href}`,
     method: request.method,
-    url: request.url,
+    url: url.href,
     path: url.pathname,
     query: url.search,
     headers: JSON.stringify(Object.fromEntries(request.headers)),

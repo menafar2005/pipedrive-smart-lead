@@ -49,6 +49,7 @@ export async function externalApiFetch(env, service, companyId, url, init = {}, 
   const startedAt = new Date();
   const startedMs = Date.now();
   const requestMethod = String(init.method || 'GET').toUpperCase();
+  const isOAuthTokenExchange = service === 'pipedrive-oauth';
   const baseEntry = {
     companyId,
     service,
@@ -56,13 +57,13 @@ export async function externalApiFetch(env, service, companyId, url, init = {}, 
     requestStartedAt: startedAt.toISOString(),
     requestMethod,
     requestUrl: String(url),
-    requestHeaders: serializeHeaders(init.headers),
-    requestBody: serializeBody(init.body)
+    requestHeaders: isOAuthTokenExchange ? null : serializeHeaders(init.headers),
+    requestBody: isOAuthTokenExchange ? null : serializeBody(init.body)
   };
 
   try {
     const response = await fetcher(url, init);
-    const responseBody = await response.clone().text();
+    const responseBody = isOAuthTokenExchange ? null : await response.clone().text();
     const responseReceivedAt = new Date();
 
     await saveExternalApiCall(env, {
@@ -71,7 +72,7 @@ export async function externalApiFetch(env, service, companyId, url, init = {}, 
       durationMs: Date.now() - startedMs,
       responseStatus: response.status,
       responseStatusText: response.statusText,
-      responseHeaders: serializeHeaders(response.headers),
+      responseHeaders: isOAuthTokenExchange ? null : serializeHeaders(response.headers),
       responseBody,
       success: response.ok,
       errorName: null,
@@ -91,7 +92,7 @@ export async function externalApiFetch(env, service, companyId, url, init = {}, 
       responseBody: null,
       success: false,
       errorName: error.name || 'Error',
-      errorMessage: error.message || String(error)
+      errorMessage: isOAuthTokenExchange ? null : error.message || String(error)
     });
     throw error;
   }

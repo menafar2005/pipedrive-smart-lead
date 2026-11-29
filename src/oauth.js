@@ -58,13 +58,12 @@ async function exchangeCodeForToken(request, env, code) {
 	body.set("grant_type", "authorization_code");
 	body.set("code", code);
 	body.set("redirect_uri", redirectUri);
-	body.set("client_id", clientId);
-	body.set("client_secret", clientSecret);
 
 	const response = await externalApiFetch(env, "pipedrive-oauth", 0, "https://oauth.pipedrive.com/oauth/token", {
 		method: "POST",
 		headers: {
 			"Accept": "application/json",
+			"Authorization": `Basic ${btoa(`${clientId}:${clientSecret}`)}`,
 			"Content-Type": "application/x-www-form-urlencoded"
 		},
 		body

@@ -8,8 +8,7 @@
 	"main": "src/index.js",
 	"compatibility_date": "2026-07-09",
 	"vars": {
-		"PIPEDRIVE_CLIENT_ID": "86566d2a97defcd2",
-		"PIPEDRIVE_CLIENT_SECRET": "9b79d6cd74009b031cf6ede5fb56c1f02de9680b",
+		"PIPEDRIVE_CLIENT_ID": "724b22229437cb91",
 		"PIPEDRIVE_JWT_SECRET": "smart-assignment-jwt-secret-demo-2026",
 		"PIPEDRIVE_WEBHOOK_AUTH_USER": "pipedrive-webhook",
 		"PIPEDRIVE_WEBHOOK_AUTH_PASSWORD": "very-long-random-secret",

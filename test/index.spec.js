@@ -1,6 +1,7 @@
 import {
 	env,
 	createExecutionContext,
+	fetchMock,
 	waitOnExecutionContext,
 	SELF,
 } from "cloudflare:test";
@@ -250,6 +251,57 @@ describe("Pipedrive Smart Assignment worker", () => {
 		});
 		expect(JSON.parse(log.request_headers)).toMatchObject({ "content-type": "application/json", "x-api-key": "secret" });
 		expect(JSON.parse(log.response_headers)).toMatchObject({ "content-type": "application/json", "x-request-id": "req-123" });
+	});
+
+	it("exchanges an authorization code without logging OAuth credentials", async () => {
+		const appEnv = {
+			...env,
+			PIPEDRIVE_CLIENT_ID: "test-client",
+			PIPEDRIVE_CLIENT_SECRET: "test-secret",
+		};
+		const tokenRequest = new URLSearchParams({
+			grant_type: "authorization_code",
+			code: "test-code",
+			redirect_uri: "http://example.com/oauth/callback",
+		});
+		fetchMock.activate();
+		fetchMock.disableNetConnect();
+		try {
+			fetchMock.get("https://oauth.pipedrive.com").intercept({
+				path: "/oauth/token",
+				method: "POST",
+				headers: { authorization: `Basic ${btoa("test-client:test-secret")}` },
+				body: tokenRequest.toString(),
+			}).reply(400, { error: "invalid_grant" });
+			const ctx = createExecutionContext();
+			const response = await worker.fetch(new Request("http://example.com/oauth/callback?code=test-code&state=test-state"), appEnv, ctx);
+			await waitOnExecutionContext(ctx);
+			expect(await response.json()).toEqual({ success: false, error: "invalid_grant" });
+			fetchMock.assertNoPendingInterceptors();
+		} finally {
+			fetchMock.deactivate();
+		}
+
+		const exchangeLog = await env.DB.prepare(`
+			SELECT request_headers, request_body, response_headers, response_body, response_status
+			FROM external_api_calls WHERE service = 'pipedrive-oauth' ORDER BY id DESC LIMIT 1
+		`).first();
+		expect(exchangeLog).toEqual({
+			request_headers: null,
+			request_body: null,
+			response_headers: null,
+			response_body: null,
+			response_status: 400,
+		});
+		const callbackLog = await env.DB.prepare(`
+			SELECT request, request_url, request_query FROM rate_limits
+			WHERE request_path = '/oauth/callback' ORDER BY id DESC LIMIT 1
+		`).first();
+		expect(callbackLog).toEqual({
+			request: "GET http://example.com/oauth/callback",
+			request_url: "http://example.com/oauth/callback",
+			request_query: "",
+		});
 	});
 
 	it("stores authenticated browser calls as frontend calls", async () => {
