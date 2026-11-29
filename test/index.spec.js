@@ -254,7 +254,7 @@ describe("Pipedrive Smart Assignment worker", () => {
 		expect(JSON.parse(log.response_headers)).toMatchObject({ "content-type": "application/json", "x-request-id": "req-123" });
 	});
 
-	it("exchanges an authorization code without logging OAuth credentials", async () => {
+	it("logs OAuth request and response details without filtering fields", async () => {
 		const appEnv = {
 			...env,
 			PIPEDRIVE_CLIENT_ID: "test-client",
@@ -265,17 +265,20 @@ describe("Pipedrive Smart Assignment worker", () => {
 			code: "test-code",
 			redirect_uri: "http://example.com/oauth/callback",
 		});
+		const authorization = `Basic ${btoa("test-client:test-secret")}`;
+		const tokenResponse = '{ "error": "invalid_grant" }';
+		const callbackUrl = "http://example.com/oauth/callback?code=test-code&state=test-state";
 		fetchMock.activate();
 		fetchMock.disableNetConnect();
 		try {
 			fetchMock.get("https://oauth.pipedrive.com").intercept({
 				path: "/oauth/token",
 				method: "POST",
-				headers: { authorization: `Basic ${btoa("test-client:test-secret")}` },
+				headers: { authorization },
 				body: tokenRequest.toString(),
-			}).reply(400, { error: "invalid_grant" });
+			}).reply(400, tokenResponse, { headers: { "Content-Type": "application/json", "X-Request-Id": "oauth-test" } });
 			const ctx = createExecutionContext();
-			const response = await worker.fetch(new Request("http://example.com/oauth/callback?code=test-code&state=test-state"), appEnv, ctx);
+			const response = await worker.fetch(new Request(callbackUrl), appEnv, ctx);
 			await waitOnExecutionContext(ctx);
 			expect(await response.json()).toEqual({ success: false, error: "invalid_grant" });
 			fetchMock.assertNoPendingInterceptors();
@@ -287,21 +290,28 @@ describe("Pipedrive Smart Assignment worker", () => {
 			SELECT request_headers, request_body, response_headers, response_body, response_status
 			FROM external_api_calls WHERE service = 'pipedrive-oauth' ORDER BY id DESC LIMIT 1
 		`).first();
-		expect(exchangeLog).toEqual({
-			request_headers: null,
-			request_body: null,
-			response_headers: null,
-			response_body: null,
+		expect(exchangeLog).toMatchObject({
+			request_body: tokenRequest.toString(),
+			response_body: tokenResponse,
 			response_status: 400,
+		});
+		expect(JSON.parse(exchangeLog.request_headers)).toEqual({
+			accept: "application/json",
+			authorization,
+			"content-type": "application/x-www-form-urlencoded",
+		});
+		expect(JSON.parse(exchangeLog.response_headers)).toMatchObject({
+			"content-type": "application/json",
+			"x-request-id": "oauth-test",
 		});
 		const callbackLog = await env.DB.prepare(`
 			SELECT request, request_url, request_query FROM rate_limits
 			WHERE request_path = '/oauth/callback' ORDER BY id DESC LIMIT 1
 		`).first();
 		expect(callbackLog).toEqual({
-			request: "GET http://example.com/oauth/callback",
-			request_url: "http://example.com/oauth/callback",
-			request_query: "",
+			request: `GET ${callbackUrl}`,
+			request_url: callbackUrl,
+			request_query: "?code=test-code&state=test-state",
 		});
 	});
 
