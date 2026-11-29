@@ -7,6 +7,7 @@ import {
 } from "cloudflare:test";
 import { beforeAll, describe, it, expect } from "vitest";
 import worker from "../src";
+import { setupInstalledCompany } from "../src/appSetup.js";
 import { externalApiFetch } from "../src/externalApi.js";
 
 beforeAll(async () => {
@@ -302,6 +303,50 @@ describe("Pipedrive Smart Assignment worker", () => {
 			request_url: "http://example.com/oauth/callback",
 			request_query: "",
 		});
+	});
+
+	it("creates missing installation settings and reuses them on retry", async () => {
+		const companyId = 321;
+		const apiDomain = "https://sandbox.example.com";
+		await env.DB.prepare(`
+			CREATE TABLE oauth_tokens (id INTEGER PRIMARY KEY, company_id INTEGER,
+				api_domain TEXT, access_token TEXT, expires_at INTEGER)
+		`).run();
+		await env.DB.prepare("INSERT INTO oauth_tokens VALUES (1, ?, ?, ?, ?)")
+			.bind(companyId, apiDomain, "test-access-token", Date.now() + 3_600_000).run();
+		const appEnv = { ...env, PIPEDRIVE_WEBHOOK_AUTH_USER: "test-user", PIPEDRIVE_WEBHOOK_AUTH_PASSWORD: "test-password" };
+		const request = new Request("https://worker.example.com/oauth/callback");
+		const expected = { shamsiField: { id: 42, key: "shamsi-field" }, webhook: { id: "webhook-123" } };
+
+		fetchMock.activate();
+		fetchMock.disableNetConnect();
+		try {
+			const api = fetchMock.get(apiDomain);
+			api.intercept({ path: "/api/v1/dealFields", method: "GET" }).reply(200, {
+				success: true,
+				data: [{ id: 42, key: "shamsi-field", name: "تاریخ شمسی", field_type: "varchar" }],
+			});
+			api.intercept({ path: "/api/v1/webhooks", method: "GET" }).reply(200, {
+				success: true,
+				data: [{ id: "webhook-123", subscription_url: "https://worker.example.com/webhooks/pipedrive", event_action: "create", event_object: "deal" }],
+			});
+			expect(await setupInstalledCompany(appEnv, companyId, request)).toEqual(expected);
+			expect(await setupInstalledCompany(appEnv, companyId, request)).toEqual(expected);
+			fetchMock.assertNoPendingInterceptors();
+		} finally {
+			fetchMock.deactivate();
+		}
+
+		const settings = await env.DB.prepare(`
+			SELECT company_id, shamsi_deal_field_id, shamsi_deal_field_key, deal_created_webhook_id
+			FROM app_installation_settings
+		`).all();
+		expect(settings.results).toEqual([{
+			company_id: companyId,
+			shamsi_deal_field_id: 42,
+			shamsi_deal_field_key: "shamsi-field",
+			deal_created_webhook_id: "webhook-123",
+		}]);
 	});
 
 	it("stores authenticated browser calls as frontend calls", async () => {

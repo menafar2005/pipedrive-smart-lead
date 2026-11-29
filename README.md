@@ -36,11 +36,13 @@ Run `schema.sql` against your remote D1 database:
 npx wrangler d1 execute pipedrive-smart-lead-db --remote --file schema.sql
 ```
 
-For an existing database, apply the migrations instead:
+For a database already managed by Wrangler migrations, apply pending migrations:
 
 ```powershell
 npx wrangler d1 migrations apply pipedrive-smart-lead-db --remote
 ```
+
+After deploying to a database initialized with `schema.sql`, run **Install & test** in Pipedrive again if the previous installation showed `no such table: app_installation_settings`. The Worker creates the missing table when it retries post-install setup.
 
 ## Deploy
 

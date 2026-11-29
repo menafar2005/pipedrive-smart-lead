@@ -4,6 +4,7 @@ import {
 	getPipedriveWebhooks,
 	createPipedriveWebhook
 } from "./pipedrive.js";
+import createInstallationSettingsTable from "../migrations/0005_create_app_installation_settings.sql";
 
 const SHAMSI_FIELD_NAME = "تاریخ شمسی";
 const SHAMSI_FIELD_TYPE = "varchar";
@@ -184,6 +185,8 @@ export async function setupInstalledCompany(env, companyId, request) {
 	if (!env.PIPEDRIVE_WEBHOOK_AUTH_USER || !env.PIPEDRIVE_WEBHOOK_AUTH_PASSWORD) {
 		throw new Error("Pipedrive webhook auth secrets are not configured.");
 	}
+
+	await env.DB.prepare(createInstallationSettingsTable).run();
 
 	const shamsiField = await ensureShamsiDealField(env, companyId);
 	const webhook = await ensureDealCreatedWebhook(env, companyId, request);
